@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Blue Saturn - Interactive Dust Particles</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Orbitron', monospace;
+            overflow: hidden;
+            background: radial-gradient(ellipse at center, #0a0e27 0%, #000511 50%, #000000 100%);
+            cursor: grab;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 255, 255, 0.03) 2px,
+                    rgba(0, 255, 255, 0.03) 4px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 255, 255, 0.03) 2px,
+                    rgba(0, 255, 255, 0.03) 4px
+                );
+            pointer-events: none;
+            z-index: 1;
+            animation: scanlines 8s linear infinite;
+        }
+
+        @keyframes scanlines {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(10px); }
+        }
+
+        body.grabbing {
+            cursor: grabbing;
+        }
+
+        #canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Loading Screen */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, #0a0e27 0%, #000511 50%, #000000 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: all 0.5s ease;
+            overflow: hidden;
+        }
+
+        #loading::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: conic-gradient(from 0deg, transparent, #00ffff, transparent, #0088ff, transparent);
+            animation: holographic-spin 4s linear infinite;
+            opacity: 0.1;
+        }
+
+        @keyframes holographic-spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #loading.hidden {
+            opacity: 0;
+            transform: scale(1.1);
+            pointer-events: none;
+        }
+
+        .ring-spinner {
+            width: 150px;
+            height: 150px;
+            position: relative;
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        .ring-spinner::before {
+            content: '';
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border: 2px solid transparent;
+            border-top: 2px solid #00ffff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 20px #00ffff;
+        }
+
+        .ring-spinner::after {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            right: 5px;
+            bottom: 5px;
+            border: 2px solid transparent;
+            border-bottom: 2px solid #0088ff;
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite reverse;
+            box-shadow: 0 0 15px #0088ff;
+        }
+
+        .ring-core {
+            width: 100%;
+            height: 100%;
+            border: 3px solid rgba(100, 200, 255, 0.3);
+            border-radius: 50%;
+            position: relative;
+            background: radial-gradient(circle, rgba(0, 255, 255, 0.1) 0%, transparent 70%);
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.05); filter: brightness(1.2); }
+        }
+
+        #loading-text {
+            color: #00ffff;
+            margin-top: 30px;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff, 0 0 30px #00ffff;
+            animation: text-flicker 3s ease-in-out infinite;
+        }
+
+        @keyframes text-flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        #loading-percent {
+            color: #fff;
+            margin-top: 15px;
+            font-size: 32px;
+            font-weight: 900;
+            text-shadow: 0 0 10px #00ffff;
+            font-family: 'Orbitron', monospace;
+        }
+
+        .loading-bars {
+            display: flex;
+            gap: 5px;
+            margin-top: 20px;
+        }
+
+        .loading-bar {
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(to top, #00ffff, #0088ff);
+            animation: bar-pulse 1s ease-in-out infinite;
+        }
+
+        .loading-bar:nth-child(2) { animation-delay: 0.1s; }
+        .loading-bar:nth-child(3) { animation-delay: 0.2s; }
+        .loading-bar:nth-child(4) { animation-delay: 0.3s; }
+        .loading-bar:nth-child(5) { animation-delay: 0.4s; }
+
+        @keyframes bar-pulse {
+            0%, 100% { transform: scaleY(0.5); opacity: 0.5; }
+            50% { transform: scaleY(1); opacity: 1; }
+        }
+
+        /* HUD */
+        #hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .hud-panel {
+            position: absolute;
+            background: linear-gradient(135deg, rgba(10, 14, 39, 0.9), rgba(0, 20, 40, 0.8));
+            border: 2px solid transparent;
+            border-radius: 12px;
+            padding: 20px;
+            color: #fff;
+            font-size: 12px;
+            backdrop-filter: blur(15px);
+            pointer-events: auto;
+            position: relative;
+            overflow: hidden;
+            animation: hud-appear 1s ease-out;
+        }
+
+        .hud-panel::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, #00ffff, #0088ff, #00ffff, #0088ff);
+            border-radius: 12px;
+            z-index: -1;
+            animation: border-rotate 3s linear infinite;
+        }
+
+        @keyframes border-rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes hud-appear {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        #stats-panel {
+            top: 20px;
+            left: 20px;
+            min-width: 250px;
+        }
+
+        #fps-counter {
+            top: 20px;
+            right: 20px;
+            text-align: center;
+            min-width: 120px;
+        }
+
+        #controls {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            padding: 15px 25px;
+            background: linear-gradient(135deg, rgba(10, 14, 39, 0.95), rgba(0, 20, 40, 0.85));
+            border-radius: 20px;
+        }
+
+        .control-btn {
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.1), rgba(0, 136, 255, 0.1));
+            border: 2px solid rgba(0, 255, 255, 0.5);
+            color: #00ffff;
+            padding: 12px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .control-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.3), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .control-btn:hover::before {
+            left: 100%;
+        }
+
+        .control-btn:hover {
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.2), rgba(0, 136, 255, 0.2));
+            border-color: #00ffff;
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 255, 255, 0.4), inset 0 0 20px rgba(0, 255, 255, 0.1);
+        }
+
+        .control-btn.active {
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.3), rgba(0, 136, 255, 0.3));
+            border-color: #00ffff;
+            color: #fff;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.6), inset 0 0 20px rgba(0, 255, 255, 0.2);
+            animation: btn-pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes btn-pulse {
+            0%, 100% { box-shadow: 0 0 30px rgba(0, 255, 255, 0.6), inset 0 0 20px rgba(0, 255, 255, 0.2); }
+            50% { box-shadow: 0 0 50px rgba(0, 255, 255, 0.8), inset 0 0 30px rgba(0, 255, 255, 0.3); }
+        }
+
+        .stat-item {
+            margin: 12px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.2);
+            position: relative;
+        }
+
+        .stat-item::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 0;
+            height: 1px;
+            background: linear-gradient(90deg, #00ffff, transparent);
+            animation: data-flow 3s ease-in-out infinite;
+        }
+
+        @keyframes data-flow {
+            0% { width: 0; }
+            50% { width: 100%; }
+            100% { width: 0; }
+        }
+
+        .stat-label {
+            color: rgba(0, 255, 255, 0.8);
+            margin-right: 10px;
+            font-weight: 400;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-weight: 700;
+            text-shadow: 0 0 5px rgba(0, 255, 255, 0.5);
+        }
+
+        #fps-value {
+            font-size: 28px;
+            font-weight: 900;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff;
+            animation: fps-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes fps-glow {
+            0%, 100% { text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff; }
+            50% { text-shadow: 0 0 15px #00ffff, 0 0 30px #00ffff, 0 0 40px #00ffff; }
+        }
+
+        .fps-label {
+            font-size: 10px;
+            color: rgba(0, 255, 255, 0.7);
+            margin-top: 8px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* Data Stream Effects */
+        .data-stream {
+            position: absolute;
+            width: 2px;
+            height: 20px;
+            background: linear-gradient(to bottom, transparent, #00ffff, transparent);
+            animation: stream-flow 2s linear infinite;
+        }
+
+        @keyframes stream-flow {
+            0% { transform: translateY(-100px); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateY(100px); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="ring-spinner">
+            <div class="ring-core"></div>
+        </div>
+        <div id="loading-text">INITIALIZING SATURN</div>
+        <div id="loading-percent">0%</div>
+        <div class="loading-bars">
+            <div class="loading-bar"></div>
+            <div class="loading-bar"></div>
+            <div class="loading-bar"></div>
+            <div class="loading-bar"></div>
+            <div class="loading-bar"></div>
+        </div>
+    </div>
+
+    <!-- Main Canvas -->
+    <canvas id="canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div id="stats-panel" class="hud-panel">
+            <h3 style="color: #64c8ff; margin-bottom: 15px; font-size: 14px;">SATURN STATS</h3>
+            <div class="stat-item">
+                <span class="stat-label">Mass:</span>
+                <span class="stat-value">5.68 × 10²³ kg</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Gravity:</span>
+                <span class="stat-value">10.44 m/s²</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Ring Radius:</span>
+                <span class="stat-value">282,000 km</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Particles:</span>
+                <span class="stat-value" id="particle-count">73,000</span>
+            </div>
+        </div>
+
+        <div id="fps-counter" class="hud-panel">
+            <div id="fps-value">60</div>
+            <div class="fps-label">FPS</div>
+        </div>
+
+        <div id="controls">
+            <button class="control-btn" id="auto-orbit-btn">AUTO ORBIT</button>
+            <button class="control-btn" id="gravity-mode-btn">GRAVITY MODE</button>
+            <button class="control-btn" id="pulse-wave-btn">PULSE WAVE</button>
+            <button class="control-btn" id="warp-field-btn">WARP FIELD</button>
+        </div>
+    </div>
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // Global variables
+        let scene, camera, renderer, controls;
+        let saturn, saturnRings, ringParticles, dustParticles, moon, starfield;
+        let directionalLight, ambientLight;
+        let mouse = new THREE.Vector2();
+        let raycaster = new THREE.Raycaster();
+        let clock = new THREE.Clock();
+        
+        // Interactive controls state
+        let autoOrbit = true;
+        let gravityMode = false;
+        let pulseWaveActive = false;
+        let warpFieldActive = false;
+        
+        // Performance tracking
+        let fps = 60;
+        let frameCount = 0;
+        let lastFpsUpdate = 0;
+        
+        // Loading progress
+        let loadingProgress = 0;
+        let totalAssets = 8;
+        
+        // Particle physics
+        let particleVelocities = [];
+        let pulseWaveOrigin = new THREE.Vector3();
+        let pulseWaveTime = 0;
+
+        // Initialize loading
+        function updateLoadingProgress(increment = 1) {
+            loadingProgress += increment;
+            const percent = Math.floor((loadingProgress / totalAssets) * 100);
+            document.getElementById('loading-percent').textContent = percent + '%';
+            
+            if (loadingProgress >= totalAssets) {
+                setTimeout(() => {
+                    document.getElementById('loading').classList.add('hidden');
+                }, 500);
+            }
+        }
+
+        // Saturn vertex shader
+        const saturnVertexShader = `
+            varying vec2 vUv;
+            varying vec3 vNormal;
+            varying vec3 vPosition;
+            
+            void main() {
+                vUv = uv;
+                vNormal = normalize(normalMatrix * normal);
+                vPosition = position;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `;
+
+        // Saturn fragment shader
+        const saturnFragmentShader = `
+            uniform float time;
+            uniform vec3 lightDirection;
+            varying vec2 vUv;
+            varying vec3 vNormal;
+            varying vec3 vPosition;
+            
+            // Noise function
+            float noise(vec2 p) {
+                return sin(p.x * 10.0) * sin(p.y * 10.0) * 0.5 + 0.5;
+            }
+            
+            void main() {
+                // Base blue color
+                vec3 deepNavy = vec3(0.0, 0.1, 0.3);
+                vec3 cobalt = vec3(0.0, 0.3, 0.7);
+                vec3 cyan = vec3(0.0, 0.7, 0.9);
+                
+                // Animated gas bands
+                float band1 = noise(vUv * 2.0 + time * 0.1);
+                float band2 = noise(vUv * 4.0 - time * 0.15);
+                float band3 = noise(vUv * 8.0 + time * 0.2);
+                
+                vec3 color = mix(deepNavy, cobalt, band1);
+                color = mix(color, cyan, band2 * 0.5);
+                color = mix(color, cobalt, band3 * 0.3);
+                
+                // Lighting
+                float lightIntensity = max(0.0, dot(vNormal, lightDirection));
+                color += lightIntensity * 0.3;
+                
+                // Rim lighting
+                float rim = 1.0 - max(0.0, dot(vNormal, vec3(0.0, 0.0, 1.0)));
+                rim = pow(rim, 2.0);
+                color += vec3(0.0, 0.5, 1.0) * rim * 0.5;
+                
+                gl_FragColor = vec4(color, 1.0);
+            }
+        `;
+
+        // Ring vertex shader
+        const ringVertexShader = `
+            varying vec2 vUv;
+            varying vec3 vPosition;
+            
+            void main() {
+                vUv = uv;
+                vPosition = position;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `;
+
+        // Ring fragment shader
+        const ringFragmentShader = `
+            uniform float time;
+            varying vec2 vUv;
+            varying vec3 vPosition;
+            
+            void main() {
+                // Ring transparency based on distance from center
+                float dist = length(vUv - 0.5);
+                float alpha = 1.0 - smoothstep(0.1, 0.5, dist);
+                
+                // Golden ring color
+                vec3 ringColor = vec3(0.9, 0.7, 0.3);
+                
+                // Add some noise for texture
+                float noise = sin(vPosition.x * 50.0) * sin(vPosition.z * 50.0) * 0.1 + 0.9;
+                ringColor *= noise;
+                
+                gl_FragColor = vec4(ringColor, alpha * 0.7);
+            }
+        `;
+
+        function init() {
+            // Create scene
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.0008);
+
+            // Create camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 30, 80);
+
+            // Create renderer
+            renderer = new THREE.WebGLRenderer({ 
+                canvas: document.getElementById('canvas'),
+                antialias: true,
+                alpha: true 
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+
+            // Add controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 20;
+            controls.maxDistance = 200;
+            controls.autoRotate = autoOrbit;
+            controls.autoRotateSpeed = 0.5;
+
+            // Create lights
+            ambientLight = new THREE.AmbientLight(0x404040, 0.3);
+            scene.add(ambientLight);
+
+            directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(50, 50, 50);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 500;
+            directionalLight.shadow.camera.left = -100;
+            directionalLight.shadow.camera.right = 100;
+            directionalLight.shadow.camera.top = 100;
+            directionalLight.shadow.camera.bottom = -100;
+            scene.add(directionalLight);
+
+            // Create scene objects
+            createStarfield();
+            createSaturn();
+            createSaturnRings();
+            createRingParticles();
+            createDustParticles();
+            createMoon();
+            
+            updateLoadingProgress();
+            
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+            renderer.domElement.addEventListener('mousedown', () => document.body.classList.add('grabbing'));
+            renderer.domElement.addEventListener('mouseup', () => document.body.classList.remove('grabbing'));
+            
+            setupControls();
+            
+            // Start animation
+            animate();
+        }
+
+        function createStarfield() {
+            const starsGeometry = new THREE.BufferGeometry();
+            const starCount = 10000;
+            const positions = new Float32Array(starCount * 3);
+            
+            for (let i = 0; i < starCount * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 1000;
+                positions[i + 1] = (Math.random() - 0.5) * 1000;
+                positions[i + 2] = (Math.random() - 0.5) * 1000;
+            }
+            
+            starsGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            const starsMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.5,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            starfield = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(starfield);
+            updateLoadingProgress();
+        }
+
+        function createSaturn() {
+            const saturnGeometry = new THREE.SphereGeometry(20, 64, 64);
+            const saturnMaterial = new THREE.ShaderMaterial({
+                vertexShader: saturnVertexShader,
+                fragmentShader: saturnFragmentShader,
+                uniforms: {
+                    time: { value: 0 },
+                    lightDirection: { value: new THREE.Vector3(1, 1, 1).normalize() }
+                }
+            });
+            
+            saturn = new THREE.Mesh(saturnGeometry, saturnMaterial);
+            saturn.castShadow = true;
+            saturn.receiveShadow = true;
+            scene.add(saturn);
+            updateLoadingProgress();
+        }
+
+        function createSaturnRings() {
+            const ringGroup = new THREE.Group();
+            
+            // Create 5 ring bands
+            for (let i = 0; i < 5; i++) {
+                const innerRadius = 25 + i * 3;
+                const outerRadius = innerRadius + 2;
+                const ringGeometry = new THREE.RingGeometry(innerRadius, outerRadius, 64, 8);
+                
+                const ringMaterial = new THREE.ShaderMaterial({
+                    vertexShader: ringVertexShader,
+                    fragmentShader: ringFragmentShader,
+                    uniforms: {
+                        time: { value: 0 }
+                    },
+                    transparent: true,
+                    side: THREE.DoubleSide
+                });
+                
+                const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+                ring.rotation.x = Math.PI / 2;
+                ringGroup.add(ring);
+            }
+            
+            saturnRings = ringGroup;
+            scene.add(saturnRings);
+            updateLoadingProgress();
+        }
+
+        function createRingParticles() {
+            const particleCount = 18000;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            
+            for (let i = 0; i < particleCount * 3; i += 3) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 25 + Math.random() * 20;
+                const height = (Math.random() - 0.5) * 2;
+                
+                positions[i] = Math.cos(angle) * radius;
+                positions[i + 1] = height;
+                positions[i + 2] = Math.sin(angle) * radius;
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            const material = new THREE.PointsMaterial({
+                color: 0xffdd88,
+                size: 0.1,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            ringParticles = new THREE.Points(geometry, material);
+            scene.add(ringParticles);
+            updateLoadingProgress();
+        }
+
+        function createDustParticles() {
+            const particleCount = 55000;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            
+            for (let i = 0; i < particleCount * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 200;
+                positions[i + 1] = (Math.random() - 0.5) * 200;
+                positions[i + 2] = (Math.random() - 0.5) * 200;
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            const material = new THREE.PointsMaterial({
+                color: 0x64c8ff,
+                size: 0.2,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+            
+            dustParticles = new THREE.Points(geometry, material);
+            scene.add(dustParticles);
+            
+            // Initialize particle velocities
+            for (let i = 0; i < particleCount; i++) {
+                particleVelocities.push(new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.01,
+                    (Math.random() - 0.5) * 0.01,
+                    (Math.random() - 0.5) * 0.01
+                ));
+            }
+            
+            updateLoadingProgress();
+        }
+
+        function createMoon() {
+            const moonGeometry = new THREE.SphereGeometry(3, 32, 32);
+            const moonMaterial = new THREE.MeshPhongMaterial({
+                color: 0x888888,
+                emissive: 0x222222
+            });
+            
+            moon = new THREE.Mesh(moonGeometry, moonMaterial);
+            moon.position.set(50, 10, 0);
+            moon.castShadow = true;
+            moon.receiveShadow = true;
+            scene.add(moon);
+            updateLoadingProgress();
+        }
+
+        function setupControls() {
+            // Auto orbit toggle
+            document.getElementById('auto-orbit-btn').addEventListener('click', function() {
+                autoOrbit = !autoOrbit;
+                controls.autoRotate = autoOrbit;
+                this.classList.toggle('active', autoOrbit);
+            });
+            
+            // Gravity mode toggle
+            document.getElementById('gravity-mode-btn').addEventListener('click', function() {
+                gravityMode = !gravityMode;
+                this.classList.toggle('active', gravityMode);
+                if (gravityMode) {
+                    this.style.color = '#ff6600';
+                } else {
+                    this.style.color = '#64c8ff';
+                }
+            });
+            
+            // Pulse wave effect
+            document.getElementById('pulse-wave-btn').addEventListener('click', function() {
+                pulseWaveActive = true;
+                pulseWaveTime = 0;
+                pulseWaveOrigin.copy(mouse);
+                this.classList.add('active');
+                setTimeout(() => {
+                    pulseWaveActive = false;
+                    this.classList.remove('active');
+                }, 2000);
+            });
+            
+            // Warp field effect
+            document.getElementById('warp-field-btn').addEventListener('click', function() {
+                warpFieldActive = !warpFieldActive;
+                this.classList.toggle('active', warpFieldActive);
+                if (warpFieldActive) {
+                    this.style.color = '#ff0066';
+                } else {
+                    this.style.color = '#64c8ff';
+                }
+            });
+            
+            // Set initial active states
+            document.getElementById('auto-orbit-btn').classList.add('active');
+        }
+
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        }
+
+        function updateParticles(deltaTime) {
+            const positions = dustParticles.geometry.attributes.position.array;
+            const particleCount = positions.length / 3;
+            const time = clock.getElapsedTime();
+            
+            for (let i = 0; i < particleCount; i++) {
+                const idx = i * 3;
+                const particle = new THREE.Vector3(positions[idx], positions[idx + 1], positions[idx + 2]);
+                const velocity = particleVelocities[i];
+                
+                // Advanced vortex and spiral effects
+                const distanceFromCenter = particle.length();
+                const angle = Math.atan2(particle.z, particle.x);
+                const spiralForce = new THREE.Vector3(
+                    -Math.sin(angle) * 0.02,
+                    Math.sin(time * 2 + i * 0.1) * 0.01,
+                    Math.cos(angle) * 0.02
+                );
+                
+                // Add vortex motion based on distance
+                if (distanceFromCenter < 100) {
+                    const vortexStrength = (1 - distanceFromCenter / 100) * 0.03;
+                    velocity.add(spiralForce.multiplyScalar(vortexStrength));
+                }
+                
+                // Jarvis-style data stream particles
+                const streamPhase = (time * 3 + i * 0.01) % (Math.PI * 2);
+                const streamForce = new THREE.Vector3(
+                    Math.cos(streamPhase) * 0.005,
+                    Math.sin(streamPhase * 2) * 0.003,
+                    Math.sin(streamPhase) * 0.005
+                );
+                velocity.add(streamForce);
+                
+                // Gravity mode - attract to mouse with enhanced effects
+                if (gravityMode) {
+                    raycaster.setFromCamera(mouse, camera);
+                    const mouseWorld = new THREE.Vector3();
+                    raycaster.ray.at(50, mouseWorld);
+                    
+                    const toMouse = mouseWorld.sub(particle);
+                    const distance = toMouse.length();
+                    
+                    if (distance < 50) {
+                        const force = toMouse.normalize().multiplyScalar(1.2 / distance);
+                        velocity.add(force.multiplyScalar(deltaTime));
+                        
+                        // Add spiral attraction for Jarvis effect
+                        const tangent = new THREE.Vector3(-toMouse.z, 0, toMouse.x).normalize();
+                        velocity.add(tangent.multiplyScalar(0.1 * (1 - distance / 50)));
+                    }
+                }
+                
+                // Enhanced pulse wave effect with ripple patterns
+                if (pulseWaveActive) {
+                    const toOrigin = particle.clone().sub(pulseWaveOrigin);
+                    const distance = toOrigin.length();
+                    const waveRadius = pulseWaveTime * 80;
+                    const waveWidth = 15;
+                    
+                    if (Math.abs(distance - waveRadius) < waveWidth) {
+                        const waveIntensity = 1 - Math.abs(distance - waveRadius) / waveWidth;
+                        const force = toOrigin.normalize().multiplyScalar(3 * waveIntensity);
+                        velocity.add(force);
+                        
+                        // Add secondary ripples
+                        const secondaryWave = Math.sin(distance * 0.5 - pulseWaveTime * 10) * 0.1 * waveIntensity;
+                        velocity.add(toOrigin.normalize().multiplyScalar(secondaryWave));
+                    }
+                }
+                
+                // Enhanced warp field with organized chaos
+                if (warpFieldActive) {
+                    const chaosAngle = time * 5 + i * 0.1;
+                    const chaosForce = new THREE.Vector3(
+                        Math.cos(chaosAngle) * 0.8,
+                        Math.sin(chaosAngle * 1.5) * 0.6,
+                        Math.sin(chaosAngle * 0.7) * 0.8
+                    );
+                    velocity.add(chaosForce);
+                    
+                    // Add electromagnetic pulse effect
+                    const pulsePhase = (time * 10 + i * 0.05) % (Math.PI * 2);
+                    const emForce = new THREE.Vector3(
+                        Math.cos(pulsePhase) * Math.sin(pulsePhase * 3) * 0.2,
+                        Math.sin(pulsePhase * 2) * 0.15,
+                        Math.cos(pulsePhase * 1.5) * 0.2
+                    );
+                    velocity.add(emForce);
+                }
+                
+                // Apply velocity with enhanced damping
+                particle.add(velocity);
+                velocity.multiplyScalar(0.96); // Reduced damping for more fluid motion
+                
+                // Advanced orbital drift with elliptical paths
+                const center = new THREE.Vector3(0, 0, 0);
+                const toCenter = center.sub(particle);
+                const orbitalSpeed = 0.002 + Math.sin(time + i * 0.01) * 0.001;
+                const orbitalForce = toCenter.normalize().multiplyScalar(orbitalSpeed);
+                
+                // Add perpendicular force for elliptical orbit
+                const perpendicular = new THREE.Vector3(-toCenter.z, 0, toCenter.x).normalize();
+                perpendicular.multiplyScalar(orbitalSpeed * 0.5);
+                orbitalForce.add(perpendicular);
+                
+                velocity.add(orbitalForce);
+                
+                // Enhanced boundary check with soft repulsion
+                const maxDistance = 180;
+                if (distanceFromCenter > maxDistance) {
+                    const repulsionForce = particle.normalize().multiplyScalar(-2);
+                    velocity.add(repulsionForce);
+                    velocity.multiplyScalar(0.8);
+                }
+                
+                // Add holographic flicker effect
+                if (Math.random() < 0.001) {
+                    const flicker = new THREE.Vector3(
+                        (Math.random() - 0.5) * 0.5,
+                        (Math.random() - 0.5) * 0.5,
+                        (Math.random() - 0.5) * 0.5
+                    );
+                    particle.add(flicker);
+                }
+                
+                // Update position
+                positions[idx] = particle.x;
+                positions[idx + 1] = particle.y;
+                positions[idx + 2] = particle.z;
+            }
+            
+            dustParticles.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const deltaTime = clock.getDelta();
+            const elapsedTime = clock.getElapsedTime();
+            
+            // Update FPS with enhanced display
+            frameCount++;
+            if (elapsedTime - lastFpsUpdate > 1) {
+                fps = Math.round(frameCount / (elapsedTime - lastFpsUpdate));
+                const fpsElement = document.getElementById('fps-value');
+                fpsElement.textContent = fps;
+                
+                // Color code FPS based on performance
+                if (fps >= 55) {
+                    fpsElement.style.color = '#00ffff';
+                    fpsElement.style.textShadow = '0 0 10px #00ffff, 0 0 20px #00ffff';
+                } else if (fps >= 30) {
+                    fpsElement.style.color = '#ffff00';
+                    fpsElement.style.textShadow = '0 0 10px #ffff00, 0 0 20px #ffff00';
+                } else {
+                    fpsElement.style.color = '#ff6600';
+                    fpsElement.style.textShadow = '0 0 10px #ff6600, 0 0 20px #ff6600';
+                }
+                
+                frameCount = 0;
+                lastFpsUpdate = elapsedTime;
+            }
+            
+            // Dynamic lighting animations
+            const lightIntensity = 1 + Math.sin(elapsedTime * 2) * 0.3;
+            const lightColor = new THREE.Color();
+            const hue = (elapsedTime * 0.1) % 1;
+            lightColor.setHSL(0.55 + hue * 0.1, 0.8, 0.5 + lightIntensity * 0.2);
+            
+            if (directionalLight) {
+                directionalLight.intensity = lightIntensity;
+                directionalLight.color = lightColor;
+                
+                // Animate light position for dramatic effect
+                directionalLight.position.x = Math.sin(elapsedTime * 0.5) * 50;
+                directionalLight.position.y = Math.cos(elapsedTime * 0.3) * 30 + 20;
+                directionalLight.position.z = Math.sin(elapsedTime * 0.4) * 50 + 50;
+            }
+            
+            // Pulsing ambient light
+            if (ambientLight) {
+                ambientLight.intensity = 0.3 + Math.sin(elapsedTime * 3) * 0.1;
+            }
+            
+            // Update shaders with enhanced effects
+            if (saturn.material.uniforms) {
+                saturn.material.uniforms.time.value = elapsedTime;
+                saturn.material.uniforms.lightDirection.value = directionalLight.position.normalize();
+            }
+            
+            // Enhanced Saturn rotation with wobble effect
+            saturn.rotation.y += 0.002 + Math.sin(elapsedTime * 0.7) * 0.0005;
+            saturn.rotation.x = Math.sin(elapsedTime * 0.3) * 0.05;
+            saturn.rotation.z = Math.cos(elapsedTime * 0.4) * 0.02;
+            
+            // Dynamic ring rotation with variable speed
+            const ringSpeed = 0.001 + Math.sin(elapsedTime * 0.5) * 0.0005;
+            saturnRings.rotation.z += ringSpeed;
+            saturnRings.rotation.x = Math.PI / 2 + Math.sin(elapsedTime * 0.2) * 0.1;
+            
+            // Enhanced moon orbit with elliptical path
+            const moonOrbitRadiusX = 50 + Math.sin(elapsedTime * 0.3) * 10;
+            const moonOrbitRadiusZ = 45 + Math.cos(elapsedTime * 0.4) * 8;
+            const moonSpeed = 0.5 + Math.sin(elapsedTime * 0.2) * 0.1;
+            moon.position.x = Math.cos(elapsedTime * moonSpeed) * moonOrbitRadiusX;
+            moon.position.z = Math.sin(elapsedTime * moonSpeed) * moonOrbitRadiusZ;
+            moon.position.y = Math.sin(elapsedTime * 0.7) * 5;
+            moon.rotation.y += 0.01;
+            moon.rotation.x = Math.sin(elapsedTime * 0.5) * 0.1;
+            
+            // Update particles with enhanced effects
+            updateParticles(deltaTime);
+            
+            // Update pulse wave
+            if (pulseWaveActive) {
+                pulseWaveTime += deltaTime;
+            }
+            
+            // Enhanced parallax starfield with depth layers
+            const parallaxFactor = 0.15;
+            starfield.position.x = camera.position.x * parallaxFactor;
+            starfield.position.y = camera.position.y * parallaxFactor;
+            starfield.position.z = camera.position.z * parallaxFactor;
+            
+            // Add starfield rotation for cosmic effect
+            starfield.rotation.y += 0.0001;
+            starfield.rotation.x += 0.00005;
+            
+            // Holographic flicker effect for dust particles
+            if (dustParticles.material) {
+                const flickerIntensity = 0.6 + Math.sin(elapsedTime * 8) * 0.2;
+                dustParticles.material.opacity = flickerIntensity;
+                
+                // Color shifting for Jarvis effect
+                const particleHue = (elapsedTime * 0.2) % 1;
+                const particleColor = new THREE.Color();
+                particleColor.setHSL(0.5 + particleHue * 0.2, 1, 0.7);
+                dustParticles.material.color = particleColor;
+            }
+            
+            // Ring particle pulsing
+            if (ringParticles.material) {
+                const ringPulse = 0.8 + Math.sin(elapsedTime * 4) * 0.2;
+                ringParticles.material.opacity = ringPulse;
+            }
+            
+            // Dynamic camera shake for warp field
+            if (warpFieldActive) {
+                const shakeIntensity = Math.sin(elapsedTime * 20) * 0.5;
+                camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+                camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+            }
+            
+            // Update controls
+            controls.update();
+            
+            // Add post-processing effects simulation
+            const glowIntensity = 0.5 + Math.sin(elapsedTime * 2) * 0.3;
+            renderer.toneMappingExposure = 1.2 + glowIntensity * 0.3;
+            
+            // Render with enhanced effects
+            renderer.render(scene, camera);
+            
+            // Update HUD data streams
+            updateHUDData();
+        }
+
+        function updateHUDData() {
+            const elapsedTime = clock.getElapsedTime();
+            
+            // Update particle count with dynamic calculation
+            const particleCountElement = document.getElementById('particle-count');
+            if (particleCountElement) {
+                const baseCount = 73000;
+                const variation = Math.sin(elapsedTime * 0.5) * 500;
+                particleCountElement.textContent = Math.floor(baseCount + variation).toLocaleString();
+            }
+            
+            // Add random data streams to panels
+            const panels = document.querySelectorAll('.hud-panel');
+            panels.forEach((panel, index) => {
+                // Remove old data streams
+                const oldStreams = panel.querySelectorAll('.data-stream');
+                oldStreams.forEach(stream => stream.remove());
+                
+                // Add new data streams
+                if (Math.random() < 0.1) { // 10% chance per frame
+                    const stream = document.createElement('div');
+                    stream.className = 'data-stream';
+                    stream.style.left = Math.random() * 100 + '%';
+                    stream.style.animationDelay = Math.random() * 2 + 's';
+                    panel.appendChild(stream);
+                    
+                    // Remove after animation
+                    setTimeout(() => stream.remove(), 2000);
+                }
+            });
+            
+            // Update stat values with realistic variations
+            const statValues = document.querySelectorAll('.stat-value');
+            statValues.forEach((stat, index) => {
+                if (index === 0) { // Mass
+                    const mass = 5.68 + Math.sin(elapsedTime * 0.3) * 0.01;
+                    stat.textContent = mass.toFixed(2) + ' × 10²³ kg';
+                } else if (index === 1) { // Gravity
+                    const gravity = 10.44 + Math.sin(elapsedTime * 0.4) * 0.05;
+                    stat.textContent = gravity.toFixed(2) + ' m/s²';
+                } else if (index === 2) { // Ring Radius
+                    const radius = 282000 + Math.sin(elapsedTime * 0.2) * 1000;
+                    stat.textContent = Math.floor(radius).toLocaleString() + ' km';
+                }
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
