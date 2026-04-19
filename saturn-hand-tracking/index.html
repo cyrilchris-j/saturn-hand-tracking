@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Mavi Saturn - Interaktiv Toz Zarraciklari</title>
-    <!-- MediaPipe Kitabxanalari -->
+    <title>3D Mavi Saturn - İnteraktiv Toz Zərrəcikləri</title>
+    <!-- MediaPipe Kitabxanaları -->
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -21,7 +21,7 @@
 </head>
 <body>
 
-    <div id="loading-msg">Sistem yuklenir...<br><small>Kameraya icaze verin</small></div>
+    <div id="loading-msg">Sistem yüklənir...<br><small>Kameraya icazə verin</small></div>
     <video id="input-video" playsinline></video>
 
     <script>
@@ -32,7 +32,7 @@
         let isExploded = false;
         let explosionFactor = 0;
         let shakeIntensity = 0;
-
+        
         let saturnOrigPos = [];
         let ringOrigPos = [];
         let saturnRandomDirs = [];
@@ -48,7 +48,7 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
             document.body.appendChild(renderer.domElement);
 
-            // Saturn (Mavi Rengde)
+            // Saturn (Mavi Rəngdə)
             const saturnGeo = new THREE.SphereGeometry(4, 64, 64);
             const saturnMat = new THREE.PointsMaterial({ color: 0x0088ff, size: 0.04 }); // Parlaq mavi
             saturn = new THREE.Points(saturnGeo, saturnMat);
@@ -60,7 +60,7 @@
                 saturnRandomDirs.push((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
             }
 
-            // Halqalar (Mavi calarlarda)
+            // Halqalar (Mavi çalarlarda)
             const ringCount = 12000;
             const ringGeo = new THREE.BufferGeometry();
             const rPositions = new Float32Array(ringCount * 3);
@@ -119,7 +119,7 @@
             if(!saturn || !rings) return;
             const saturnAttr = saturn.geometry.attributes.position;
             const ringAttr = rings.geometry.attributes.position;
-
+            
             const targetFactor = isExploded ? 8.0 : 0;
             explosionFactor = THREE.MathUtils.lerp(explosionFactor, targetFactor, isExploded ? 0.04 : 0.18);
 
@@ -129,7 +129,7 @@
                 handGroup.localToWorld(attractionVector);
             }
 
-            // Saturn hissecikleri
+            // Saturn hissəcikləri
             for(let i=0; i<saturnAttr.count; i++) {
                 const i3 = i * 3;
                 let x = saturnOrigPos[i3] + saturnRandomDirs[i3] * explosionFactor;
@@ -137,7 +137,7 @@
                 let z = saturnOrigPos[i3+2] + saturnRandomDirs[i3+2] * explosionFactor;
 
                 if (isExploded) {
-                    // Celeb olunma sureti artirildi (0.05 -> 0.08)
+                    // Cəlb olunma sürəti artırıldı (0.05 -> 0.08)
                     x = THREE.MathUtils.lerp(x, attractionVector.x, 0.08);
                     y = THREE.MathUtils.lerp(y, attractionVector.y, 0.08);
                     z = THREE.MathUtils.lerp(z, attractionVector.z, 0.08);
@@ -149,7 +149,7 @@
             }
             saturnAttr.needsUpdate = true;
 
-            // Halqa hissecikleri
+            // Halqa hissəcikləri
             for(let i=0; i<ringAttr.count; i++) {
                 const i3 = i * 3;
                 let x = ringOrigPos[i3] + ringRandomDirs[i3] * explosionFactor;
@@ -157,7 +157,7 @@
                 let z = ringOrigPos[i3+2] + ringRandomDirs[i3+2] * explosionFactor;
 
                 if (isExploded) {
-                    // Celeb olunma sureti artirildi (0.03 -> 0.06)
+                    // Cəlb olunma sürəti artırıldı (0.03 -> 0.06)
                     x = THREE.MathUtils.lerp(x, attractionVector.x, 0.06);
                     y = THREE.MathUtils.lerp(y, attractionVector.y, 0.06);
                     z = THREE.MathUtils.lerp(z, attractionVector.z, 0.06);
@@ -194,7 +194,7 @@
 
             const videoElement = document.getElementById('input-video');
             const loadingMsg = document.getElementById('loading-msg');
-
+            
             const hands = new Hands({
                 locateFile: (file) => {
                     return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
@@ -216,13 +216,13 @@
 
             hands.onResults((results) => {
                 if (loadingMsg) loadingMsg.style.display = 'none';
-
+                
                 if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
                     const landmarks = results.multiHandLandmarks[0];
                     const positions = [];
                     const linePositions = [];
-
-                    // Ovuc merkezini dinamik olaraq yenileyirik
+                    
+                    // Ovuc mərkəzini dinamik olaraq yeniləyirik
                     currentHandCenter.set(
                         ((1 - landmarks[9].x) - 0.5) * 15,
                         -(landmarks[9].y - 0.5) * 10,
@@ -243,7 +243,7 @@
 
                     if(handPoints) handPoints.geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
                     if(handSkeleton) handSkeleton.geometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
-
+                    
                     const isFist = isHandFist(landmarks);
                     const thumbTip = landmarks[4];
                     const indexTip = landmarks[8];
@@ -264,7 +264,7 @@
                         }
                         lastHandPos = indexTip;
                     } else {
-                        // EL ACIQDIR - Hissecikler eli izleyir
+                        // ƏL AÇIQDIR - Hissəciklər əli izləyir
                         isExploded = true;
                         lastHandPos = null;
                     }
@@ -295,7 +295,7 @@
                         processFrame();
                     };
                 } catch (err) {
-                    if(loadingMsg) loadingMsg.innerText = "Xeta: Kameraya giris mumkun deyil.";
+                    if(loadingMsg) loadingMsg.innerText = "Xəta: Kameraya giriş mümkün deyil.";
                 }
             }
         }
