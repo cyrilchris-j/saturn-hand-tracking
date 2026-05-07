@@ -14,7 +14,7 @@ An interactive 3D Saturn visualization with hand gesture controls using MediaPip
 
 ## Demo
 
-Live demo: [Your deployed URL]
+Live demo: https://saturn-hand-tracking.vercel.app/
 
 ## Getting Started
 
